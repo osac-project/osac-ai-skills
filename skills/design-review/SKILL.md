@@ -10,7 +10,7 @@ description: |
   "is this design ready", "review PR on enhancement-proposals", or references a PR
   on osac-project/enhancement-proposals.
 metadata:
-  version: "0.4.6"
+  version: "0.5.0"
 ---
 
 # OSAC Design Document Reviewer
@@ -81,9 +81,8 @@ all 4 dimensions.
 
 - YAML frontmatter: title, authors, creation-date, last-updated, tracking-link (full URL), prd (relative path to PRD)
 - These required sections apply to designs drafted in the simplified format. For a design that predates it, score the structure it was written with and do not flag missing simplified-format sections
-- Required sections, in order: Today and with this design, How it works, Definitions, one section per step, Guard Rails, Failure Handling and Recovery, Observability, Security, Where the code goes, API (one numbered entry per affected interface first), Alternatives, Not in this design
+- Required sections, in order: High-Level Design (with Definitions and Guard Rails subsections), API and Access Changes, Observability, Security, Scale, Upgrade and Compatibility, Deployment, Implementation (with Failure Handling and Recovery and Gotchas subsections), Validation Strategy, Alternatives, Tech debt management, Open questions
 - Test Plan is not a design section: the detailed test plan is published as `testplan.md` and reviewed separately
-- Conditionally required: UX Alignment, when the design changes the UI, or a matching `@temp-api` file exists in `osac-ux/libs/ui-components/src/api/v1/`
 - PRD reference: the `prd:` frontmatter field or an explicit link to `prd.md` must be present — user stories and persona coverage belong in the PRD, not the design
 - Placeholder-only sections (`TBD` with no other content, or a lone `TODO:` line with no other content) count against the relevant dimension score
 - Sections that are genuinely N/A must explain why — silence is a gap
@@ -146,7 +145,8 @@ Length and plain language, for a design in the simplified format (scored with th
 - [ ] No inline source markers (`[PRD: ...]`, `[Locked: D{N}]`, `[Research: §...]`)
 - [ ] N/A sections are one line
 - [ ] No repetition across sections
-- [ ] Every in-scope PRD item appears in a section or in "Not in this design". A silently dropped requirement is a gap
+- [ ] Open questions is empty at merge time. Each question is resolved into the design or moved to Tech debt management
+- [ ] Every in-scope PRD item appears in a section or in "Tech debt management". A silently dropped requirement is a gap
 - [ ] Status codes, schema, field and component names match the source tree. A stated rule the code contradicts is a gap, and an unverified claim marked `Open` is acceptable
 
 A simplified-format design over 200 content lines cannot score 2 on this criterion.
