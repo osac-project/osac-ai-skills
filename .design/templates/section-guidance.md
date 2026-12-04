@@ -97,98 +97,94 @@ These rules follow ASD-STE100 Simplified Technical English
 
 ### Title and first paragraph
 
-- Three to five sentences: what the system does after this design, the main
-  new parts, and what each role gets. A reader who stops here knows the scope.
-- Then one line: "Design for {feature} ({JIRA}). See the [PRD](prd.md)."
+- Three to five sentences: what changes and the technical approach. A reader
+  who stops here knows the scope. No user-outcome language; that is the PRD's.
 - Get the developer's yes on this paragraph before writing the rest.
 
-### Today and with this design
+### High-Level Design
 
-- One table, at most five rows, when the design changes something that
-  exists. Each row names an aspect a person notices, then today and after.
-
-### How it works
-
-- One Mermaid architecture diagram, at most 8 boxes. Then one bullet per
-  step, three to five steps: a bold verb and one sentence.
-- End with "Each step has its own section below."
-
-### Definitions
-
-- Only words a new team member would have to look up. At most six, one line
-  each.
-
-### Step sections
-
-- One section per step from "How it works", in the same order and names.
-  Numbered points run straight through the design.
-- Each point makes one claim in its first sentence, with at most two
-  sentences after it.
-- The sequence diagram, if any, goes in the step it shows. At most one, with
-  at most 4 participants and 8 messages.
-- A point must make a reviewer decide something or an implementer build
-  something. If it does neither, cut it.
+- Diagrams and text explaining the needed changes to existing components and
+  any new components. There is no box limit; draw what the design needs.
+- Main flows only. Error paths and edge cases belong in Failure Handling and
+  Gotchas, not here.
+- Definitions is a subsection here: only words a new team member would have
+  to look up, at most six, one line each.
 
 ### Guard Rails
 
-- Required. Never cut this section for length.
-- It holds the invariants that keep results correct: atomic writes, duplicate
-  prevention, ordering, tenant isolation. It also states what happens on
-  crash, restart, restore and failure.
+- A subsection of High-Level Design. Required; never cut it for length.
+- It holds the important invariants and boundaries. Atomic writes, duplicate
+  prevention, ordering, tenant isolation, and crash, restart and restore
+  behavior are examples, not a checklist.
 - One numbered sentence per rule. Write "N/A: {reason}" only when the design
   truly has no such invariant.
-- A design without this section is incomplete for a stateful or billing-like
-  system.
+- A design without it is incomplete for a stateful or billing-like system.
 
-### Failure Handling and Recovery
+### API and Access Changes
 
-- One table: failure, what happens, recovery, what the user sees. Include
-  only failures that change behavior, lose data or need an operator.
-- A missing failure table on a design that touches stored state or money is
-  a gap.
+- The first section after High-Level Design. One table row per interface the
+  design adds or changes: proto service or method, CRD, topic or route, with
+  the change and the permissions. Do not pad the list. Test plans map cases
+  to these entries.
+- Config values state their default and who sets them.
+- If the design changes no interface: "N/A: {reason}".
 
 ### Observability
 
-- The metrics, events and log fields an operator needs, with when each
-  matters. One line when the existing monitoring covers it.
+- Metrics added, changed or removed. Events and logs only beyond the obvious.
+- "N/A: {reason}" when existing monitoring covers it.
 
 ### Security
 
-- The security rules: input validation, authorization changes, data
-  exposure, and how the feature enforces tenant isolation.
-- If the feature inherits the existing security model, say so in one line
-  and why that is enough. Do not invent concerns that do not apply.
+- Input validation, authorization changes, data exposure, tenant isolation.
+- If the feature inherits the existing security model, say so in one line and
+  why that is enough. Do not invent concerns that do not apply.
 
-### Where the code goes
+### Scale
 
-- Three lines: new, changed, unchanged. Name components and repositories.
-  "Unchanged" names the APIs, CRDs or protos that stay as they are.
+- Expected load, the first bottleneck, how it scales.
+- "N/A: {reason}" when the impact is bounded.
 
-### API
+### Upgrade and Compatibility
 
-- Give one numbered entry per interface the design adds or changes: each
-  proto service or method, CRD, topic or route. Do not pad the list, and do
-  not invent an interface to reach a count. Test plans map cases to these
-  entries. If the design changes no interface, write "N/A: {reason}".
-- Then give the routes and config values as one short table or list. Each
-  new config value states its default and who sets it.
+- Migration steps, version skew, backward compatibility.
+- "N/A: {reason}" for a new API with no prior version.
 
-### UX Alignment
+### Deployment
 
-- Include this section when the feature changes the UI, or when a matching
-  `@temp-api` file exists in `osac-ux/libs/ui-components/src/api/v1/`. Name the
-  screens or components and the osac-ux guidance it follows. Omit it otherwise.
+- How it is installed and configured, and what is optional.
+
+### Implementation
+
+- New and changed components, and changes to DB schemas, protos, CRDs and
+  other internal interfaces.
+- Failure Handling and Recovery is a subsection: one table of failure, what
+  happens, recovery, what the user sees. Only failures that change behavior,
+  lose data or need an operator. A missing table on a design that touches
+  stored state or money is a gap.
+- Gotchas is a subsection: edge cases and non-obvious behavior an implementer
+  or reviewer must not miss, one bullet each.
+
+### Validation Strategy
+
+- The scenarios that prove the Guard Rails hold, by test tier. The detailed
+  test plan is a separate file, `testplan.md`.
 
 ### Alternatives
 
 - At most three lines, one per alternative: the alternative and why not, in
   one sentence. Include "Do nothing" when a reviewer would ask about it.
 
-### Not in this design
+### Tech debt management
 
-- One line naming the deferrals, with Jira keys where known.
-- Unresolved questions go here as "Open: ...", at most three. When review
-  resolves one, write the answer into its section and remove the entry.
+- A table of deferred items: complexity or scope moved to a follow-up, with
+  the Jira key and a short reason. "None" when nothing is deferred.
+
+### Open questions
+
+- Each question is resolved into the design, or moved to Tech debt
+  management, before the document merges. This section is empty at merge
+  time. A PR with an unresolved open question does not merge.
 
 ## Before finishing
 
@@ -203,7 +199,7 @@ These rules follow ASD-STE100 Simplified Technical English
 - Read only the headings and the first sentence of each paragraph or bullet.
   They must tell the whole design.
 - **Account for every in-scope PRD item.** Walk the PRD's in-scope list and
-  confirm each item appears in a section or in "Not in this design" with a
+  confirm each item appears in a section or in "Tech debt management" with a
   reason. A silently dropped requirement is the most common gap in a short
   design.
 - **Verify every existing fact against the source tree.** Status codes, schema
