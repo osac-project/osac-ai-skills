@@ -428,12 +428,15 @@ class ChangelogCliTest(unittest.TestCase):
 
     def test_anchored_scalar_edit_with_image_pin_remains_product_change(self) -> None:
         path = "osac-ui/charts/ui/values.yaml"
-        base = ("startupScript: &script |\n"
-                "  echo old\n"
+        base = ("image:\n"
+                "  startupScript: &script |\n"
+                "    tag: old\n"
+                "    echo old\n"
                 "images:\n  ui: ghcr.io/osac-project/osac-ui:main\n")
         self.commit({path: base}, "Base")
         self.tag("0.4.0")
-        change = self.commit({path: base.replace("echo old", "echo new")
+        change = self.commit({path: base.replace("    tag: old", "    tag: new")
+                              .replace("echo old", "echo new")
                               .replace(":main", ":sha-1111111")},
                              "Change startup script and pin UI")
         self.tag("0.5.0")
