@@ -1019,6 +1019,11 @@ class ChangelogCliTest(unittest.TestCase):
         self.assertNotEqual(probe.returncode, 0)
         self.assertFalse(self.trace_has_transport(probe_trace), probe.stderr)
         self.assertEqual(self.object_database_state(), object_database)
+        transport_trace = self.repo / "upload-pack-trace.json"
+        transport_trace.write_text(json.dumps({
+            "event": "child_start", "argv": ["git", "upload-pack", "origin"],
+        }) + "\n", encoding="utf-8")
+        self.assertTrue(self.trace_has_transport(transport_trace))
 
     def object_database_state(self) -> dict[str, bytes]:
         object_root = self.repo / ".git" / "objects"
@@ -1039,9 +1044,11 @@ class ChangelogCliTest(unittest.TestCase):
             argv = event.get("argv") if isinstance(event, dict) else None
             if isinstance(event, dict) and event.get("event") == "child_start" and isinstance(argv, list):
                 executable = Path(argv[0]).name if argv and isinstance(argv[0], str) else ""
-                if executable.startswith("git-remote-") or executable in {
-                    "ssh", "ssh.exe", "plink", "tortoiseplink",
-                }:
+                command_names = {Path(argument).name for argument in argv
+                                 if isinstance(argument, str)}
+                if (executable.startswith("git-remote-")
+                        or executable in {"ssh", "ssh.exe", "plink", "tortoiseplink"}
+                        or command_names & {"upload-pack", "git-upload-pack"}):
                     return True
         return False
 
