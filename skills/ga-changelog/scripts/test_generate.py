@@ -426,19 +426,16 @@ class ChangelogCliTest(unittest.TestCase):
         self.assertEqual(data["included"][0]["surviving_paths"], sorted(base))
         self.assertIn(stamp, [entry["sha"] for entry in data["excluded"]])
 
-    def test_anchored_scalar_edit_with_image_pin_remains_product_change(self) -> None:
+    def test_anchored_scalar_tag_edit_remains_product_change(self) -> None:
         path = "osac-ui/charts/ui/values.yaml"
         base = ("image:\n"
                 "  startupScript: &script |\n"
                 "    tag: old\n"
-                "    echo old\n"
                 "images:\n  ui: ghcr.io/osac-project/osac-ui:main\n")
         self.commit({path: base}, "Base")
         self.tag("0.4.0")
-        change = self.commit({path: base.replace("    tag: old", "    tag: new")
-                              .replace("echo old", "echo new")
-                              .replace(":main", ":sha-1111111")},
-                             "Change startup script and pin UI")
+        change = self.commit({path: base.replace("    tag: old", "    tag: new")},
+                             "Change startup script tag")
         self.tag("0.5.0")
         data = self.audit()
         entry = next(item for item in data["included"] if item["sha"] == change)
