@@ -53,11 +53,20 @@ fi
 
 OSAC_SKILLS=(
   browser-demo-recording
+  byon-contract
+  byon-package-and-register
+  byon-reconcile-and-recover
+  byon-result-and-error-contract
+  byon-task-implementation
+  byon-test-and-troubleshoot
   capture-tasks-from-meeting-notes
+  ci-duty
+  coverage-report
   create-pr
   design-review
   generate-status-report
   github-actions-workflows
+  integration-coverage-review
   jira-task-management
   logging-guidelines
   milestone-scope
@@ -65,6 +74,7 @@ OSAC_SKILLS=(
   osac-demo-recording
   osac-feature
   performance-review
+  ponytail-review
   prd-review
   pre-pr-review
   presentation
@@ -72,6 +82,9 @@ OSAC_SKILLS=(
   report-bug
   review-gate
   security-review
+  test-plan-review
+  test-plan-score
+  weekly-team-report
 )
 
 AI_WORKFLOW_SKILLS=(bugfix design e2e implement prd)
