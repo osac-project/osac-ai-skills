@@ -330,27 +330,27 @@ CLI authenticates as — unless the user named someone else in the
 > verify by reading the field back; never trust the edit's exit status for
 > this field.
 
-Resolve the QA Contact's Jira `accountId`. For the reporter, read it from
-the created issue:
-
-```bash
-QA_ACCOUNT_ID=$(jira issue view "$KEY" --raw | jq -r '.fields.creator.accountId // empty')
-```
-
 If the user named someone else, resolve that person's `accountId` instead —
 e.g. from an issue where they are the assignee
 (`jira issue view <KEY> --raw | jq -r '.fields.assignee.accountId'`) — and
-confirm the resolved user with the user before setting the field.
+set `QA_CONTACT_ACCOUNT_ID` to it in the block below; when unset, the
+block defaults to the reporter's accountId.
 
 Set the field with the Jira REST API using the credentials the jira CLI
 already uses. Re-source the shared script per
 [resolve-jira-safe-create.md](../jira-task-management/references/resolve-jira-safe-create.md)
 — sourcing is idempotent, so re-running is safe even when earlier steps
-already loaded it:
+already loaded it. The block derives the accountId in the same shell as
+the PUT, defaulting to the reporter's accountId read from the created
+issue, so a variable set only in an earlier, separate shell can no longer
+silently skip the PUT:
 
 ```bash
 login=$(jira_login) || { echo "Jira login not configured — set QA Contact manually via the Jira link" >&2; }
 token=$(jira_token) || { echo "No Jira API token available (checked \$JIRA_API_TOKEN and ~/.netrc) — set QA Contact manually via the Jira link" >&2; }
+# A user-named contact: set QA_CONTACT_ACCOUNT_ID to their accountId.
+# Default: the reporter — the ticket creator, read in this same shell.
+QA_ACCOUNT_ID="${QA_CONTACT_ACCOUNT_ID:-$(jira issue view "$KEY" --raw | jq -r '.fields.creator.accountId // empty')}"
 if [ -n "${login:-}" ] && [ -n "${token:-}" ] && [ -n "${QA_ACCOUNT_ID:-}" ]; then
   QA_BODY=$(new_temp osac-qa-body)
   add_temp "$QA_BODY"
@@ -367,12 +367,26 @@ EOF
 fi
 ```
 
-Read the field back and verify it took. Stop and report to the user if it
-reads null — the bug must not be presented as reported without its QA
-Contact:
+Read the field back and verify it took. A failed read is a verification
+failure, not proof the field is unset — the block retries the read once.
+Stop and report to the user on either failure; the bug must not be
+presented as reported without a verified QA Contact:
 
 ```bash
-QA_NAME=$(jira issue view "$KEY" --raw | jq -r '.fields.customfield_10470.displayName')
+if ! QA_RAW=$(jira issue view "$KEY" --raw); then
+  # The read itself failed — retry once before reporting a verification
+  # failure; this is not proof the field is unset.
+  if ! QA_RAW=$(jira issue view "$KEY" --raw); then
+    QA_RAW=""
+  fi
+fi
+if [ -z "$QA_RAW" ]; then
+  # Stop here — report the verification failure to the user and do not
+  # proceed with attachments or the report step.
+  echo "Could not read $KEY back to verify the QA Contact — verify it manually via the Jira link" >&2
+  exit 1
+fi
+QA_NAME=$(printf '%s' "$QA_RAW" | jq -r '.fields.customfield_10470.displayName')
 if [ -z "$QA_NAME" ] || [ "$QA_NAME" = "null" ]; then
   # Stop here — report the failure to the user and do not proceed with
   # attachments or the report step.
