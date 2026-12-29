@@ -2,7 +2,7 @@
 name: report-bug
 description: Report a bug in Jira without fixing it — creates a Bug ticket with proper description, links it to an epic, and assigns it. Use when the user says 'report a bug', 'file a bug', 'log a bug', 'open a bug ticket', or wants to track a bug without immediately writing a fix.
 metadata:
-  version: "0.4.0"
+  version: "0.4.1"
 ---
 
 # Report Bug
@@ -332,9 +332,12 @@ CLI authenticates as — unless the user named someone else in the
 
 If the user named someone else, resolve that person's `accountId` instead —
 e.g. from an issue where they are the assignee
-(`jira issue view <KEY> --raw | jq -r '.fields.assignee.accountId'`) — and
-set `QA_CONTACT_ACCOUNT_ID` to it in the block below; when unset, the
-block defaults to the reporter's accountId.
+(`jira issue view <KEY> --raw | jq -r '.fields.assignee.accountId'`) — read
+their display name back and confirm it with the user before running the
+block below, then set `QA_CONTACT_ACCOUNT_ID` to the confirmed id in the
+block itself, fresh for this bug. If the lookup returns no accountId,
+stop and report: never substitute the reporter for a contact the user
+named. The reporter fallback applies only when no contact was named.
 
 Set the field with the Jira REST API using the credentials the jira CLI
 already uses. Re-source the shared script per
@@ -343,13 +346,18 @@ already uses. Re-source the shared script per
 already loaded it. The block derives the accountId in the same shell as
 the PUT, defaulting to the reporter's accountId read from the created
 issue, so a variable set only in an earlier, separate shell can no longer
-silently skip the PUT:
+silently skip the PUT. `QA_CONTACT_ACCOUNT_ID` is reset to empty at the
+top of the block: a value retained from an earlier bug or shell is never
+reused, and the agent overwrites it inline only for this bug's named
+contact:
 
 ```bash
 login=$(jira_login) || { echo "Jira login not configured — set QA Contact manually via the Jira link" >&2; }
 token=$(jira_token) || { echo "No Jira API token available (checked \$JIRA_API_TOKEN and ~/.netrc) — set QA Contact manually via the Jira link" >&2; }
-# A user-named contact: set QA_CONTACT_ACCOUNT_ID to their accountId.
+# A user-named, confirmed contact: replace the empty value with their
+# accountId, here and only here — never carried from an earlier bug.
 # Default: the reporter — the ticket creator, read in this same shell.
+QA_CONTACT_ACCOUNT_ID=""
 QA_ACCOUNT_ID="${QA_CONTACT_ACCOUNT_ID:-$(jira issue view "$KEY" --raw | jq -r '.fields.creator.accountId // empty')}"
 if [ -n "${login:-}" ] && [ -n "${token:-}" ] && [ -n "${QA_ACCOUNT_ID:-}" ]; then
   QA_BODY=$(new_temp osac-qa-body)
