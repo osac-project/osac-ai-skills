@@ -2,7 +2,7 @@
 name: report-bug
 description: Report a bug in Jira without fixing it — creates a Bug ticket with proper description, links it to an epic, and assigns it. Use when the user says 'report a bug', 'file a bug', 'log a bug', 'open a bug ticket', or wants to track a bug without immediately writing a fix.
 metadata:
-  version: "0.3.0"
+  version: "0.4.1"
 ---
 
 # Report Bug
@@ -29,6 +29,7 @@ Collect from conversation context. Ask only if truly ambiguous:
 | Affects version | No | Suggest from parent Feature's fixVersion (planning hint); user confirms where the bug was found |
 | Attachments | No | Logs, screenshots, or config files from conversation context |
 | Assignee | No | Unassigned — only assign if user specifies |
+| QA Contact | No | Reporter (ticket creator) — a person the user names, if any |
 
 **Version convention:** `affectsVersion` on bugs records **where the bug was found**.
 Feature `fixVersion` is a planning hint only — never copy it automatically without
@@ -205,6 +206,7 @@ Ready to report bug in Jira:
   Epic:            <EPIC-KEY or none>
   Affects version: <version or not set> [<feature|release-list|user|none>]
   Assignee:        <name or unassigned>
+  QA Contact:      <name or reporter>
 
 Proceed? (yes/no)
 ```
@@ -313,6 +315,92 @@ Assign the issue to the user-specified person (no `--no-input` flag — `assign`
 
 ```bash
 jira issue assign $KEY <assignee>
+```
+
+### Set QA Contact
+
+QE requires every bug to carry a **QA Contact** (Jira user-type custom field
+`customfield_10470`). Default is the reporter — the ticket creator the jira
+CLI authenticates as — unless the user named someone else in the
+`QA Contact` input.
+
+> **jira-cli limitation:** `jira issue edit --custom` silently ignores
+> user-type fields — it exits 0 and prints "Issue updated" without setting
+> anything (observed on jira-cli 1.7.0). Use the Jira REST API below and
+> verify by reading the field back; never trust the edit's exit status for
+> this field.
+
+If the user named someone else, resolve that person's `accountId` instead —
+e.g. from an issue where they are the assignee
+(`jira issue view <KEY> --raw | jq -r '.fields.assignee.accountId'`) — read
+their display name back and confirm it with the user before running the
+block below, then set `QA_CONTACT_ACCOUNT_ID` to the confirmed id in the
+block itself, fresh for this bug. If the lookup returns no accountId,
+stop and report: never substitute the reporter for a contact the user
+named. The reporter fallback applies only when no contact was named.
+
+Set the field with the Jira REST API using the credentials the jira CLI
+already uses. Re-source the shared script per
+[resolve-jira-safe-create.md](../jira-task-management/references/resolve-jira-safe-create.md)
+— sourcing is idempotent, so re-running is safe even when earlier steps
+already loaded it. The block derives the accountId in the same shell as
+the PUT, defaulting to the reporter's accountId read from the created
+issue, so a variable set only in an earlier, separate shell can no longer
+silently skip the PUT. `QA_CONTACT_ACCOUNT_ID` is reset to empty at the
+top of the block: a value retained from an earlier bug or shell is never
+reused, and the agent overwrites it inline only for this bug's named
+contact:
+
+```bash
+login=$(jira_login) || { echo "Jira login not configured — set QA Contact manually via the Jira link" >&2; }
+token=$(jira_token) || { echo "No Jira API token available (checked \$JIRA_API_TOKEN and ~/.netrc) — set QA Contact manually via the Jira link" >&2; }
+# A user-named, confirmed contact: replace the empty value with their
+# accountId, here and only here — never carried from an earlier bug.
+# Default: the reporter — the ticket creator, read in this same shell.
+QA_CONTACT_ACCOUNT_ID=""
+QA_ACCOUNT_ID="${QA_CONTACT_ACCOUNT_ID:-$(jira issue view "$KEY" --raw | jq -r '.fields.creator.accountId // empty')}"
+if [ -n "${login:-}" ] && [ -n "${token:-}" ] && [ -n "${QA_ACCOUNT_ID:-}" ]; then
+  QA_BODY=$(new_temp osac-qa-body)
+  add_temp "$QA_BODY"
+  jq -n --arg id "$QA_ACCOUNT_ID" '{fields:{customfield_10470:{accountId:$id}}}' >"$QA_BODY"
+  if ! curl -s --fail-with-body --connect-timeout 10 --max-time 30 -K - \
+    -X PUT -H "Content-Type: application/json" \
+    --data-binary "@$QA_BODY" \
+    "https://redhat.atlassian.net/rest/api/3/issue/$KEY" <<EOF
+user = "${login}:${token}"
+EOF
+  then
+    echo "QA Contact REST call failed — set it manually via the Jira link" >&2
+  fi
+fi
+```
+
+Read the field back and verify it took. A failed read is a verification
+failure, not proof the field is unset — the block retries the read once.
+Stop and report to the user on either failure; the bug must not be
+presented as reported without a verified QA Contact:
+
+```bash
+if ! QA_RAW=$(jira issue view "$KEY" --raw); then
+  # The read itself failed — retry once before reporting a verification
+  # failure; this is not proof the field is unset.
+  if ! QA_RAW=$(jira issue view "$KEY" --raw); then
+    QA_RAW=""
+  fi
+fi
+if [ -z "$QA_RAW" ]; then
+  # Stop here — report the verification failure to the user and do not
+  # proceed with attachments or the report step.
+  echo "Could not read $KEY back to verify the QA Contact — verify it manually via the Jira link" >&2
+  exit 1
+fi
+QA_NAME=$(printf '%s' "$QA_RAW" | jq -r '.fields.customfield_10470.displayName')
+if [ -z "$QA_NAME" ] || [ "$QA_NAME" = "null" ]; then
+  # Stop here — report the failure to the user and do not proceed with
+  # attachments or the report step.
+  echo "QA Contact is not set on $KEY — set it manually via the Jira link" >&2
+  exit 1
+fi
 ```
 
 ### Attach files
